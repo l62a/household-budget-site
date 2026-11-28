@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小家账本 · 家庭预算</title>
+<meta name="description" content="小家账本：离线可用的家庭预算站。记收入支出、管分类预算、看月度汇总与 50/30/20 法则建议，数据只存在你的浏览器里。">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#overview">🏠 小家账本</a>
+    <nav class="mainnav" aria-label="主导航">
+      <a href="#overview">总览</a>
+      <a href="#add">记一笔</a>
+      <a href="#budgets">分类预算</a>
+      <a href="#rule">50/30/20</a>
+      <a href="#report">月度报表</a>
+      <a href="#data">数据管理</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 总览 -->
+  <section id="overview" class="card hero">
+    <div class="hero-text">
+      <h1>这个月，家里的钱花得明明白白</h1>
+      <p class="sub">记收入支出、管分类预算、看 50/30/20 建议。全部离线运行，数据只存在你的浏览器里，不上传任何地方。</p>
+      <div class="month-picker">
+        <button id="prevMonth" type="button" aria-label="上个月">‹</button>
+        <input type="month" id="monthInput" value="2026-11" aria-label="选择月份">
+        <button id="nextMonth" type="button" aria-label="下个月">›</button>
+        <span id="monthLabel" class="month-label">2026 年 11 月</span>
+      </div>
+    </div>
+    <div class="kpis">
+      <div class="kpi income"><span class="kpi-label">本月收入</span><strong id="kpiIncome">¥0</strong><span class="kpi-note" id="kpiIncomeCount">0 笔</span></div>
+      <div class="kpi expense"><span class="kpi-label">本月支出</span><strong id="kpiExpense">¥0</strong><span class="kpi-note" id="kpiExpenseCount">0 笔</span></div>
+      <div class="kpi balance"><span class="kpi-label">本月结余</span><strong id="kpiBalance">¥0</strong><span class="kpi-note" id="kpiSaveRate">储蓄率 0%</span></div>
+      <div class="kpi budget"><span class="kpi-label">预算执行</span><strong id="kpiBudget">0%</strong><span class="kpi-note" id="kpiBudgetNote">未超支</span></div>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <!-- 支出分布饼图 -->
+    <section class="card" aria-labelledby="pieTitle">
+      <h2 id="pieTitle">本月支出去哪了</h2>
+      <p class="hint" id="pieHint">按分类汇总的支出占比。</p>
+      <div class="chart-box"><canvas id="pieChart" width="520" height="340" role="img" aria-label="支出分类饼图"></canvas></div>
+      <ul class="legend" id="pieLegend"></ul>
+      <p class="empty-note" id="pieEmpty" hidden>本月还没有支出，记一笔就能看到分布。</p>
+    </section>
+
+    <!-- 近6个月柱状图 -->
+    <section class="card" aria-labelledby="barTitle">
+      <h2 id="barTitle">近 6 个月收支对比</h2>
+      <p class="hint">绿色是收入，红色是支出；一眼看出哪几个月存下了钱。</p>
+      <div class="chart-box"><canvas id="barChart" width="520" height="340" role="img" aria-label="近6个月收支柱状图"></canvas></div>
+      <p class="bar-summary" id="barSummary"></p>
+    </section>
+  </div>
+
+  <!-- 记一笔 -->
+  <section id="add" class="card">
+    <h2>记一笔</h2>
+    <form id="txForm" novalidate>
+      <div class="form-row">
+        <label>类型
+          <select id="txType">
+            <option value="expense">支出</option>
+            <option value="income">收入</option>
+          </select>
+        </label>
+        <label>分类
+          <select id="txCategory"></select>
+        </label>
+        <label>金额（元）
+          <input type="number" id="txAmount" min="0.01" max="10000000" step="0.01" inputmode="decimal" placeholder="例如 128.50" required>
+        </label>
+        <label>日期
+          <input type="date" id="txDate" value="2026-11-28" required>
+        </label>
+      </div>
+      <div class="form-row">
+        <label class="grow">备注
+          <input type="text" id="txNote" maxlength="60" placeholder="例如：周末超市采购（可不填）">
+        </label>
+        <button class="btn primary" type="submit">记下来</button>
+      </div>
+      <p class="form-msg" id="formMsg" role="status"></p>
+    </form>
+
+    <div class="list-tools">
+      <h3>本月流水 <span class="count" id="txCount"></span></h3>
+      <label class="filter">只看分类
+        <select id="filterCategory">
+          <option value="">全部</option>
+        </select>
+      </label>
+    </div>
+    <div class="table-wrap">
+      <table class="tx-table">
+        <thead><tr><th>日期</th><th>类型</th><th>分类</th><th>备注</th><th class="num">金额</th><th></th></tr></thead>
+        <tbody id="txBody"></tbody>
+      </table>
+      <p class="empty-note" id="txEmpty" hidden>本月还没有记录，上面记一笔吧。</p>
+    </div>
+  </section>
+
+  <!-- 分类预算 -->
+  <section id="budgets" class="card">
+    <h2>分类预算</h2>
+    <p class="hint">给每个支出分类定一个月的上限。花到 80% 变黄、超了变红；点数字可以直接改。</p>
+    <div class="budget-list" id="budgetList"></div>
+    <p class="budget-total">本月预算总额：<strong id="budgetTotal">¥0</strong>　已花：<strong id="budgetSpent">¥0</strong>　剩余：<strong id="budgetLeft">¥0</strong></p>
+  </section>
+
+  <!-- 50/30/20 -->
+  <section id="rule" class="card">
+    <h2>50 / 30 / 20 法则</h2>
+    <p class="hint">把税后收入分成三份：50% 必需开销、30% 想要的生活、20% 储蓄。按本月实际收入算，你家应该是这样：</p>
+    <div class="rule-grid" id="ruleGrid"></div>
+    <div class="advice" id="ruleAdvice" role="status"></div>
+  </section>
+
+  <!-- 月度报表 -->
+  <section id="report" class="card">
+    <h2>月度报表</h2>
+    <p class="hint">选一个月份，看收入、支出、结余和各分类明细；也可以直接打印这份报表。</p>
+    <div class="report-tools">
+      <label>报表月份 <input type="month" id="reportMonth" value="2026-11"></label>
+      <button class="btn" type="button" id="printBtn">打印 / 存为 PDF</button>
+    </div>
+    <div class="report-cards">
+      <div class="kpi income"><span class="kpi-label">收入</span><strong id="repIncome">¥0</strong></div>
+      <div class="kpi expense"><span class="kpi-label">支出</span><strong id="repExpense">¥0</strong></div>
+      <div class="kpi balance"><span class="kpi-label">结余</span><strong id="repBalance">¥0</strong></div>
+      <div class="kpi"><span class="kpi-label">最大一笔支出</span><strong id="repBiggest">—</strong></div>
+    </div>
+    <table class="tx-table report-table">
+      <thead><tr><th>分类</th><th class="num">收入</th><th class="num">支出</th><th class="num">小计</th></tr></thead>
+      <tbody id="reportBody"></tbody>
+    </table>
+  </section>
+
+  <!-- 数据管理 -->
+  <section id="data" class="card">
+    <h2>数据管理</h2>
+    <p class="hint">所有记录只保存在这台设备的浏览器里（localStorage），不联网、不上传。换浏览器或清缓存会丢数据，记得先导出备份。</p>
+    <div class="data-actions">
+      <button class="btn" type="button" id="exportJson">导出备份（JSON）</button>
+      <button class="btn" type="button" id="exportCsv">导出流水（CSV）</button>
+      <label class="btn file-btn">导入备份（JSON）<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+      <button class="btn" type="button" id="loadSample">恢复示例数据</button>
+      <button class="btn danger" type="button" id="clearAll">清空全部数据</button>
+    </div>
+    <p class="form-msg" id="dataMsg" role="status"></p>
+    <p class="storage-note" id="storageNote"></p>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <p>小家账本 · 家庭预算站 — 离线静态页面，无需注册，不收集任何数据。</p>
+    <p class="fine">示例数据为虚构家庭演示用；金额以你实际记账为准。50/30/20 只是参考比例，不是理财建议。</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
